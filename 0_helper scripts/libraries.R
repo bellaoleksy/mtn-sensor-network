@@ -18,7 +18,9 @@ pacman::p_load("tidyverse",
                "snotelr",
                "dataRetrieval",
                "patchwork",
-               "renv")
+               "renv",
+               "geosphere",
+               "dataRetrieval")
 ### NOTE FROM BELLA ####
 #  Use renv to clear create a reproducible environment
 # run ??renv::renv for an intro the package.
