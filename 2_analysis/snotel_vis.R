@@ -59,6 +59,18 @@ ggsave(paste0(figure_path,"SNOTEL/snotel_site_years_of_data.png"),
 
 
 # Example of kinds of summary stats
+# But first
+# Site 998? wtf is going on?
+snotel_data_combined %>%
+  filter(snotel_site_id=="998") %>%
+  mutate(waterYear=calcWaterYear(date)) %>%
+  filter(waterYear > 2012 & waterYear < 2016) %>%
+  ggplot(aes(x=date,y=snow_water_equivalent, color=factor(waterYear)))+
+  geom_point()
+#Exclude this some analysis... there's hardly any data so the stats get messed up.
+#May need to do some more spot checking before a formal analysis
+
+
 head(snow_phenology)
 snow_phenology %>%
   ggplot(aes(x=year,y=max_swe,color=factor(snotel_site_id)))+
@@ -70,7 +82,8 @@ ggsave(paste0(figure_path,"SNOTEL/snotel_max_SWE_all_years.png"),
 
 snow_phenology %>%
   filter(year>=2010)%>%
-  ggplot(aes(x=year,y=max_swe,color=factor(snotel_site_id)))+
+  filter(snotel_site_id != "998" | year != 2014) %>%
+  ggplot(aes(x=waterYear,y=max_swe,color=factor(snotel_site_id)))+
   geom_point()+
   geom_line()+
   labs(y="Maximum SWE (cm)",
@@ -80,8 +93,9 @@ ggsave(paste0(figure_path,"SNOTEL/snotel_max_SWE_since_2010.png"),
 
 snow_phenology %>%
   filter(year>=2010)%>%
+  filter(!(snotel_site_id=="998" & !waterYear=="2014")) %>%
   left_join(., site_metadata %>% select(Name, Range), by=c("site_name"="Name")) %>%
-  ggplot(aes(x=year,y=first_snow_melt_doy,color=factor(snotel_site_id)))+
+  ggplot(aes(x=waterYear,y=first_snow_melt_doy,color=factor(snotel_site_id)))+
   geom_point()+
   geom_line()+
   labs(y="First snowmelt DOY",
@@ -90,16 +104,33 @@ snow_phenology %>%
 ggsave(paste0(figure_path,"SNOTEL/DOY_first_snowmelt_by_Range_since_2010.png"),
        width = 7, height = 4, units = 'in', dpi=300)
 
+#Date of max SWE by Range
+snow_phenology %>%
+  mutate(waterYear=calcWaterYear(max_swe_date)) %>%
+  filter(waterYear>=2010)%>%
+  filter(!(snotel_site_id=="998" & !waterYear=="2014")) %>%
+  # filter(!(snotel_site_id=="941")) %>%
+  left_join(., site_metadata %>% select(Name, Range), by=c("site_name"="Name")) %>%
+  ggplot(aes(x=waterYear,y=max_swe_doy,color=factor(snotel_site_id)))+
+  geom_point()+
+  geom_line()+
+  labs(y="Max SWE DOY",
+       x="Water year")+
+  facet_wrap(~Range)
+ggsave(paste0(figure_path,"SNOTEL/DOY_max_SWE_by_Range_since_2010.png"),
+       width = 7, height = 4, units = 'in', dpi=300)
+
 
 #How variable is timing of first snowmelt by range?
 snow_phenology %>%
   filter(year>=2010)%>%
+  filter(!(snotel_site_id=="998" & !year=="2014")) %>%
   left_join(., site_metadata %>% select(Name, Range), by=c("site_name"="Name")) %>%
   group_by(Range) %>%
   summarize(snowmelt_sd = sd(first_snow_melt_doy, na.rm=FALSE),
             snowmelt_mean = mean(first_snow_melt_doy, na.rm=FALSE),
             snowmelt_cv = snowmelt_sd/snowmelt_mean) %>%
-  ggplot(aes(x=Range, y=snowmelt_cv,fill=Range))+
+  ggplot(aes(x=reorder(Range, -snowmelt_cv), y=snowmelt_cv,fill=Range))+
   geom_col()+
   labs(y="Coefficient of variation in snowmelt DOY (2010-2025)")+
   theme_minimal()+
@@ -109,15 +140,16 @@ snow_phenology %>%
 ggsave(paste0(figure_path,"SNOTEL/CV_snowmelt_timing_by_Range_2010-2025.png"),
        width = 7, height = 5, units = 'in', dpi=300)
 
-#How variable is max SWE?
+
 snow_phenology %>%
   filter(year>=2010)%>%
+  filter(!(snotel_site_id=="998" & !year=="2014")) %>%
   left_join(., site_metadata %>% select(Name, Range), by=c("site_name"="Name")) %>%
   group_by(Range) %>%
   summarize(maxswe_sd = sd(max_swe, na.rm=FALSE),
             maxswe_mean = mean(max_swe, na.rm=FALSE),
             maxswe_cv = maxswe_sd/maxswe_mean) %>%
-  ggplot(aes(x=Range, y=maxswe_cv,fill=Range))+
+  ggplot(aes(x=reorder(Range, -maxswe_cv), y=maxswe_cv,fill=Range))+
   geom_col()+
   labs(y="Coefficient of variation in max SWE (2010-2025)")+
   theme_minimal()+
@@ -126,3 +158,6 @@ snow_phenology %>%
   ) 
 ggsave(paste0(figure_path,"SNOTEL/CV_max_SWE_by_Range_2010-2025.png"),
        width = 7, height = 5, units = 'in', dpi=300)
+
+
+
